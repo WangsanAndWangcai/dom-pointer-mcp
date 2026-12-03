@@ -19,14 +19,14 @@ describe('i18n', () => {
   });
 
   it('interpolates params', () => {
-    expect(t('popup.serverReachable', { port: 17007 }))
-      .toBe('daemon 与浏览器自动化已连接（端口 17007）');
+    expect(t('notePanel.copyFailed', { error: 'denied' }))
+      .toBe('复制失败: denied');
   });
 
   it('interpolates params in English', () => {
     setLocale('en');
-    expect(t('popup.serverReachable', { port: 8080 }))
-      .toBe('Daemon and browser automation connected (port 8080)');
+    expect(t('notePanel.copyFailed', { error: 'denied' }))
+      .toBe('Copy failed: denied');
   });
 
   it('returns key as fallback for unknown key', () => {

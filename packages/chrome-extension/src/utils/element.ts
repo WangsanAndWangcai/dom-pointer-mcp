@@ -1,4 +1,4 @@
-import { RawPointedDOMElement, TextSnapshots } from '@dom-pointer-mcp/shared/types';
+import { PointedElementInfo } from '@dom-pointer-mcp/shared/types';
 import { requestComponentInfo } from '../isolated-world/request-component-info';
 
 function escapeIdentifier(value: string): string {
@@ -56,43 +56,44 @@ function buildElementSelector(element: HTMLElement): string {
   return path.join(' > ');
 }
 
-export function getAllComputedStyles(element: HTMLElement): Record<string, string> {
-  const computedStyle = window.getComputedStyle(element);
-  const styles: Record<string, string> = {};
+function getAttributes(element: HTMLElement): Record<string, string> {
+  const attributes: Record<string, string> = {};
 
-  for (let i = 0; i < computedStyle.length; i += 1) {
-    const property = computedStyle[i];
-    styles[property] = computedStyle.getPropertyValue(property);
-  }
+  Array.from(element.attributes).forEach((attr) => {
+    // class and id already have dedicated fields; style is deliberately dropped.
+    if (attr.name === 'class' || attr.name === 'id' || attr.name === 'style') return;
+    attributes[attr.name] = attr.value;
+  });
 
-  return styles;
+  return attributes;
 }
 
-export function getTextSnapshots(element: HTMLElement): TextSnapshots {
-  const full = element.textContent ?? '';
-  return {
-    visible: typeof element.innerText === 'string' ? element.innerText : full,
-    full,
-  };
+export function getVisibleText(element: HTMLElement): string {
+  const text = element.innerText ?? element.textContent ?? '';
+  return text.trim();
 }
 
-export async function extractRawPointedDOMElement(
-  element: HTMLElement,
-): Promise<RawPointedDOMElement> {
-  const raw: RawPointedDOMElement = {
-    outerHTML: element.outerHTML,
-    url: window.location.href,
-    timestamp: Date.now(),
+export async function extractPointedElement(element: HTMLElement): Promise<PointedElementInfo> {
+  const rect = element.getBoundingClientRect();
+  const pointed: PointedElementInfo = {
     selector: buildElementSelector(element),
-    boundingClientRect: element.getBoundingClientRect(),
-    textSnapshots: getTextSnapshots(element),
-    computedStyles: getAllComputedStyles(element),
+    tagName: element.tagName.toLowerCase(),
+    id: element.id || undefined,
+    classes: Array.from(element.classList),
+    attributes: getAttributes(element),
+    text: getVisibleText(element),
+    position: {
+      x: rect.x,
+      y: rect.y,
+      width: rect.width,
+      height: rect.height,
+    },
   };
 
   const componentInfo = await requestComponentInfo(element);
-  if (componentInfo) raw.componentInfo = componentInfo;
+  if (componentInfo) pointed.componentInfo = componentInfo;
 
-  return raw;
+  return pointed;
 }
 
 export function dedupeElements(elements: HTMLElement[]): HTMLElement[] {

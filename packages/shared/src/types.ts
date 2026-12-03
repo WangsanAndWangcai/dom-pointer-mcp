@@ -1,109 +1,9 @@
-export enum TextDetailLevel {
-  NONE = 0,
-  VISIBLE = 1,
-  FULL = 2,
-}
-
-export enum CSSDetailLevel {
-  NONE = 0,
-  BASIC = 1,
-  BOX_MODEL = 2,
-  FULL = 3,
-}
-
-export const DEFAULT_TEXT_DETAIL: TextDetailLevel = TextDetailLevel.FULL;
-
-export const DEFAULT_CSS_LEVEL: CSSDetailLevel = CSSDetailLevel.BASIC;
-
-export interface TextSnapshots {
-  visible: string;
-  full: string;
-}
-
 export interface ElementPosition {
   x: number;
   y: number;
   width: number;
   height: number;
 }
-
-export interface ScreenshotBounds extends ElementPosition {
-  devicePixelRatio?: number;
-}
-
-export interface RawSelectionScreenshot {
-  dataUrl: string;
-  mimeType: 'image/png';
-  width: number;
-  height: number;
-  bounds?: ScreenshotBounds;
-  capturedAt: number;
-}
-
-export interface SavedSelectionScreenshot {
-  path: string;
-  mimeType: 'image/png';
-  width: number;
-  height: number;
-  bounds?: ScreenshotBounds;
-  capturedAt: string;
-}
-
-export type ReferenceImageMimeType = 'image/png' | 'image/jpeg';
-
-// A reference image the user pasted into the note panel from an external source.
-// Independent from the selection screenshot; its intended use lives in userNote.
-export interface RawReferenceImage {
-  dataUrl: string;
-  mimeType: ReferenceImageMimeType;
-  width: number;
-  height: number;
-  capturedAt: number;
-}
-
-export interface SavedReferenceImage {
-  path: string;
-  mimeType: ReferenceImageMimeType;
-  width: number;
-  height: number;
-  capturedAt: string;
-}
-
-export interface PointerHistorySummary {
-  selectionId: string;
-  url: string;
-  timestamp: string;
-  userNotePreview: string;
-  elementCount: number;
-  screenshotPath?: string;
-  referenceImageCount?: number;
-}
-
-export interface PointerHistoryRequest {
-  requestId: string;
-}
-
-export interface PointerHistoryGetRequest extends PointerHistoryRequest {
-  selectionId: string;
-}
-
-export interface PointerHistoryClearRequest extends PointerHistoryRequest {
-  selectionId?: string;
-}
-
-export interface PointerHistoryListResponse extends PointerHistoryRequest {
-  selections: PointerHistorySummary[];
-}
-
-export interface PointerHistoryGetResponse extends PointerHistoryRequest {
-  selection: any | null;
-}
-
-export interface PointerHistoryClearResponse extends PointerHistoryRequest {
-  removed: number;
-}
-
-export type CSSProperties = Record<string, string>;
 
 export interface ComponentInfo {
   name?: string;
@@ -117,96 +17,23 @@ export interface ComponentAncestor {
   sourceFile?: string;
 }
 
-export interface TargetedElement {
+// Minimal element descriptor copied to the clipboard. It intentionally omits
+// outerHTML and computed styles: the agent can inspect the element itself when
+// it needs more detail.
+export interface PointedElementInfo {
   selector: string;
   tagName: string;
   id?: string;
   classes: string[];
-  innerText?: string;
-  textContent?: string;
-  textDetail?: TextDetailLevel;
-  textVariants?: TextSnapshots;
   attributes: Record<string, string>;
+  text: string;
   position: ElementPosition;
-  cssLevel?: CSSDetailLevel;
-  cssProperties?: CSSProperties;
-  cssComputed?: Record<string, string>;
-  componentInfo?: ComponentInfo;
-  timestamp: number;
-  url: string;
-  tabId?: number;
-}
-
-// Raw data from browser (minimal, fail-safe)
-export interface RawPointedDOMElement {
-  // Core data (mandatory)
-  outerHTML: string;
-  url: string;
-  timestamp: number;
-  selector?: string;
-
-  // Position data (optional but highly recommended)
-  boundingClientRect?: DOMRect;
-
-  // Optional enhanced data
-  textSnapshots?: TextSnapshots;
-  computedStyles?: Record<string, string>;
   componentInfo?: ComponentInfo;
 }
 
-// Selection batch wire format: multiple elements + shared user note
-export interface RawPointedSelection {
+export interface PointedSelection {
   url: string;
   timestamp: number;
   userNote: string;
-  elements: RawPointedDOMElement[];
-  screenshot?: RawSelectionScreenshot;
-  referenceImages?: RawReferenceImage[];
-  requestId?: string;
+  elements: PointedElementInfo[];
 }
-
-export interface PointerSelectionAck {
-  requestId: string;
-  success: boolean;
-  selectionId?: string;
-  error?: string;
-}
-
-// Pointer message types between extension and MCP server
-export enum PointerMessageType {
-  LEGACY_ELEMENT_SELECTED = 'element-selected',
-  DOM_ELEMENT_POINTED = 'dom-element-pointed',
-  SELECTION_SENT = 'selection-sent',
-  SELECTION_ACK = 'selection-ack',
-  HISTORY_LIST_REQUEST = 'history-list-request',
-  HISTORY_LIST_RESPONSE = 'history-list-response',
-  HISTORY_GET_REQUEST = 'history-get-request',
-  HISTORY_GET_RESPONSE = 'history-get-response',
-  HISTORY_CLEAR_REQUEST = 'history-clear-request',
-  HISTORY_CLEAR_RESPONSE = 'history-clear-response',
-  BROWSER_CMD = 'browser-cmd',
-  BROWSER_ACK = 'browser-ack',
-  BROWSER_RESULT = 'browser-result',
-  BROWSER_EVENT = 'browser-event',
-  PING = 'ping',
-  EXTENSION_HELLO = 'extension-hello',
-}
-
-export interface PointerMessage {
-  type: PointerMessageType;
-  data?: any;
-  timestamp: number;
-}
-
-// Connection status for ElementSenderService
-export enum ConnectionStatus {
-  CONNECTING = 'connecting',
-  CONNECTED = 'connected',
-  SENDING = 'sending',
-  SENT = 'sent',
-  ERROR = 'error',
-}
-
-export * from './browser-command';
-export * from './browser-message';
-export * from './browser-network';

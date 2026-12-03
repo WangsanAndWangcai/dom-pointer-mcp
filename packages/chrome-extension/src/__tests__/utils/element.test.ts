@@ -1,4 +1,8 @@
-import { dedupeElements, getTextSnapshots } from '../../utils/element';
+import { dedupeElements, extractPointedElement, getVisibleText } from '../../utils/element';
+
+jest.mock('../../isolated-world/request-component-info', () => ({
+  requestComponentInfo: jest.fn().mockResolvedValue(undefined),
+}));
 
 describe('dedupeElements', () => {
   it('returns same list when no duplicates', () => {
@@ -27,15 +31,34 @@ describe('dedupeElements', () => {
   });
 });
 
-describe('getTextSnapshots', () => {
-  it('keeps browser-visible text separate from full text content', () => {
+describe('getVisibleText', () => {
+  it('returns trimmed visible text', () => {
     const element = document.createElement('div');
-    element.innerText = 'Visible text';
-    element.textContent = 'Visible textHidden text';
+    element.textContent = '  Visible text  ';
+    expect(getVisibleText(element)).toBe('Visible text');
+  });
+});
 
-    expect(getTextSnapshots(element)).toEqual({
-      visible: 'Visible text',
-      full: 'Visible textHidden text',
+describe('extractPointedElement', () => {
+  it('keeps locator fields but drops outerHTML and styles', async () => {
+    const element = document.createElement('button');
+    element.id = 'save';
+    element.className = 'primary large';
+    element.setAttribute('data-testid', 'save-button');
+    element.setAttribute('style', 'color: red; padding: 8px');
+    element.textContent = 'Save';
+
+    const pointed = await extractPointedElement(element);
+
+    expect(pointed).toMatchObject({
+      selector: '#save',
+      tagName: 'button',
+      id: 'save',
+      classes: ['primary', 'large'],
+      attributes: { 'data-testid': 'save-button' },
+      text: 'Save',
     });
+    expect(pointed).not.toHaveProperty('outerHTML');
+    expect(pointed).not.toHaveProperty('computedStyles');
   });
 });

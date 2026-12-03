@@ -43,9 +43,3 @@ jobs:
 
       - name: Verify branding architecture
         run: pnpm test:branding
-
-      - name: Test CLI
-        run: |
-          cd packages/server
-          node dist/cli.cjs --version
-          node dist/cli.cjs --help

@@ -25,14 +25,13 @@ describe('ToastService', () => {
     document.querySelector('#dom-pointer-mcp-toast-root')?.remove();
   });
 
-  it('shows feedback at the supplied panel position', () => {
+  it('shows feedback and dismisses after the timeout', () => {
     const service = new ToastService();
-    service.show('Sent', { x: 280, y: 260 });
+    service.show('Copied');
 
     const root = document.querySelector('#dom-pointer-mcp-toast-root') as HTMLElement;
     const toast = root.shadowRoot?.querySelector('.toast') as HTMLElement;
-    expect(toast.style.left).toBe('280px');
-    expect(toast.style.top).toBe('260px');
+    expect(toast.textContent).toBe('Copied');
     expect(toast.classList).toContain('visible');
 
     jest.advanceTimersByTime(999);

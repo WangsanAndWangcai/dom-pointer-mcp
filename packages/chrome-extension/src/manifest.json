@@ -10,9 +10,6 @@
     "48": "icon.png",
     "128": "icon.png"
   },
-  "background": {
-    "service_worker": "background.js"
-  },
   "action": {
     "default_popup": "popup.html",
     "default_title": "DOM Pointer Settings",
@@ -56,10 +53,7 @@
   ],
   "permissions": [
     "storage",
-    "activeTab",
-    "debugger",
-    "tabs",
-    "alarms"
+    "tabs"
   ],
   "host_permissions": [
     "<all_urls>"

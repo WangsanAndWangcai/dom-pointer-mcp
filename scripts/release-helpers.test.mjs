@@ -23,7 +23,6 @@ import {
 
 const scriptsDirectory = path.dirname(fileURLToPath(import.meta.url));
 const packageFrontmatter = Object.freeze({
-  server: '@dom-pointer-mcp/server',
   extension: '@dom-pointer-mcp/chrome-extension',
 });
 
@@ -75,17 +74,17 @@ function executeNoninteractiveRelease(fixture, packageName) {
   );
 }
 
-test('builds a server changeset when no package is supplied', () => {
+test('builds an extension changeset when no package is supplied', () => {
   // Given
-  const argumentsList = ['--type', 'patch', '--summary', 'Fix server release behavior'];
+  const argumentsList = ['--type', 'patch', '--summary', 'Fix extension release behavior'];
 
   // When
   const release = parseReleaseArguments(argumentsList);
   const changeset = buildChangesetContent(release);
 
   // Then
-  assert.equal(release.packageName, 'server');
-  assert.equal(changeset, '---\n"@dom-pointer-mcp/server": patch\n---\n\nFix server release behavior\n');
+  assert.equal(release.packageName, 'extension');
+  assert.equal(changeset, '---\n"@dom-pointer-mcp/chrome-extension": patch\n---\n\nFix extension release behavior\n');
 });
 
 test('builds an extension changeset when extension is selected', () => {
@@ -110,7 +109,7 @@ test('rejects an unknown package before release preparation', () => {
   // When / Then
   assert.throws(
     () => parseReleaseArguments(argumentsList),
-    /--package must be server \| extension/u,
+    /--package must be extension/u,
   );
 });
 

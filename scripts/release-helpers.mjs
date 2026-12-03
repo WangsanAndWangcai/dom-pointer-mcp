@@ -2,7 +2,6 @@ import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 const releasePackages = Object.freeze({
-  server: '@dom-pointer-mcp/server',
   extension: '@dom-pointer-mcp/chrome-extension',
 });
 const bumpTypes = new Set(['patch', 'minor', 'major']);
@@ -28,13 +27,13 @@ function optionValue(argumentsList, index, option) {
 function releasePackage(packageName) {
   const packageNameForChangeset = releasePackages[packageName];
   if (packageNameForChangeset === undefined) {
-    throw new Error(`--package must be server | extension (got: ${packageName})`);
+    throw new Error(`--package must be extension (got: ${packageName})`);
   }
   return packageNameForChangeset;
 }
 
 export function parseReleaseArguments(argumentsList) {
-  let packageName = 'server';
+  let packageName = 'extension';
   let bumpType = '';
   let summary = '';
 

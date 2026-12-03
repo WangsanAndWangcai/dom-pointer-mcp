@@ -1,9 +1,7 @@
 import {
   autoUpdate, computePosition, flip, limitShift, shift,
 } from '@floating-ui/dom';
-import { RawReferenceImage } from '@dom-pointer-mcp/shared/types';
 import SelectionStoreService from './selection-store-service';
-import buildReferenceImage from '../utils/reference-image';
 import logger from '../utils/logger';
 import { t } from '../i18n';
 
@@ -22,35 +20,19 @@ function viewportClippedRect(el: HTMLElement): DOMRect {
 
 const PANEL_CLASS = 'dom-pointer-mcp__note-panel';
 const CHIP_CLASS = 'dom-pointer-mcp__note-chip';
-const THUMB_CLASS = 'dom-pointer-mcp__note-thumb';
 const FLASH_CLASS = 'dom-pointer-mcp__overlay--flashing';
 
-export type OnSend = (
-  elements: HTMLElement[],
-  note: string,
-  includeScreenshot: boolean,
-  referenceImages: RawReferenceImage[],
-) => Promise<void>;
 export type OnCopy = (elements: HTMLElement[], note: string) => Promise<string>;
+export type OnCopySuccess = () => void | Promise<void>;
 
 export default class NotePanelService {
   private root: HTMLDivElement | null = null;
 
   private chipContainer: HTMLDivElement | null = null;
 
-  private thumbContainer: HTMLDivElement | null = null;
-
-  private referenceImages: RawReferenceImage[] = [];
-
-  private handlePaste: ((e: ClipboardEvent) => void) | null = null;
-
   private textarea: HTMLTextAreaElement | null = null;
 
-  private sendBtn: HTMLButtonElement | null = null;
-
   private copyBtn: HTMLButtonElement | null = null;
-
-  private screenshotBtn: HTMLButtonElement | null = null;
 
   private closeBtn: HTMLButtonElement | null = null;
 
@@ -72,30 +54,12 @@ export default class NotePanelService {
 
   private positionFrozen = false;
 
-  private includeScreenshot: boolean;
-
   constructor(
     private store: SelectionStoreService,
-    private onSend: OnSend,
     private onCopy: OnCopy,
-    captureScreenshotDefault: boolean,
+    private onCopySuccess?: OnCopySuccess,
   ) {
-    this.includeScreenshot = captureScreenshotDefault;
     this.store.subscribe(this.handleSelectionChange.bind(this));
-  }
-
-  public setCaptureScreenshotDefault(enabled: boolean): void {
-    this.includeScreenshot = enabled;
-    this.updateScreenshotButton();
-  }
-
-  public getCenterPosition(): { x: number; y: number } | undefined {
-    if (!this.root) return undefined;
-    const rect = this.root.getBoundingClientRect();
-    return {
-      x: rect.left + rect.width / 2,
-      y: rect.top + rect.height / 2,
-    };
   }
 
   private handleSelectionChange(elements: HTMLElement[]): void {
@@ -125,46 +89,30 @@ export default class NotePanelService {
       <div class="dom-pointer-mcp__note-chips"></div>
       <textarea class="dom-pointer-mcp__note-textarea"
         placeholder="${t('notePanel.placeholder')}"></textarea>
-      <div class="dom-pointer-mcp__note-thumbs" hidden></div>
       <div class="dom-pointer-mcp__note-error" hidden></div>
       <div class="dom-pointer-mcp__note-footer">
         <span class="dom-pointer-mcp__note-hint">${t('notePanel.hint')}</span>
         <div class="dom-pointer-mcp__note-actions">
-          <button type="button" class="dom-pointer-mcp__note-screenshot" title="${t('notePanel.screenshotTooltip')}" aria-label="${t('notePanel.screenshotTooltip')}" aria-pressed="false">
-            <span class="dom-pointer-mcp__camera-icon" aria-hidden="true"></span>
-          </button>
           <button type="button" class="dom-pointer-mcp__note-copy" title="${t('notePanel.copyTooltip')}">${t('notePanel.copy')}</button>
-          <button type="button" class="dom-pointer-mcp__note-send">${t('notePanel.send')}</button>
         </div>
       </div>
     `;
     document.body.appendChild(this.root);
 
     this.chipContainer = this.root.querySelector('.dom-pointer-mcp__note-chips');
-    this.thumbContainer = this.root.querySelector('.dom-pointer-mcp__note-thumbs');
     this.textarea = this.root.querySelector('textarea');
-    this.sendBtn = this.root.querySelector('.dom-pointer-mcp__note-send');
     this.copyBtn = this.root.querySelector('.dom-pointer-mcp__note-copy');
-    this.screenshotBtn = this.root.querySelector('.dom-pointer-mcp__note-screenshot');
     this.closeBtn = this.root.querySelector('.dom-pointer-mcp__note-close');
     this.errorText = this.root.querySelector('.dom-pointer-mcp__note-error');
 
-    this.sendBtn!.addEventListener('click', () => { this.handleSend(); });
     this.copyBtn!.addEventListener('click', () => { this.handleCopy(); });
-    this.screenshotBtn!.addEventListener('click', () => {
-      this.includeScreenshot = !this.includeScreenshot;
-      this.updateScreenshotButton();
-    });
     this.closeBtn!.addEventListener('click', () => { this.store.clear(); });
     this.textarea!.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
-        this.handleSend();
+        this.handleCopy();
       }
     });
-
-    this.handlePaste = (e: ClipboardEvent) => { this.onPaste(e); };
-    this.root.addEventListener('paste', this.handlePaste);
 
     // NOTE: TriggerMouseService listens at document level (capture phase) and
     // is BEFORE this panel root in the event path, so capture-phase
@@ -203,7 +151,6 @@ export default class NotePanelService {
     this.setupDragging();
 
     this.textarea!.focus({ preventScroll: true });
-    this.updateScreenshotButton();
   }
 
   private setupDragging(): void {
@@ -248,12 +195,6 @@ export default class NotePanelService {
     this.root.addEventListener('mousedown', this.handleDragStart, true);
   }
 
-  private updateScreenshotButton(): void {
-    if (!this.screenshotBtn) return;
-    this.screenshotBtn.classList.toggle('is-active', this.includeScreenshot);
-    this.screenshotBtn.setAttribute('aria-pressed', String(this.includeScreenshot));
-  }
-
   private renderChips(elements: HTMLElement[]): void {
     if (!this.chipContainer) return;
     this.chipContainer.innerHTML = '';
@@ -277,81 +218,6 @@ export default class NotePanelService {
       chip.addEventListener('mouseleave', () => el.classList.remove(FLASH_CLASS));
       this.chipContainer!.appendChild(chip);
     });
-  }
-
-  private async onPaste(e: ClipboardEvent): Promise<void> {
-    const items = Array.from(e.clipboardData?.items ?? []);
-    const imageItems = items.filter((item) => item.kind === 'file' && item.type.startsWith('image/'));
-    if (imageItems.length === 0) return;
-
-    // Prevent the image (or its file path) from landing in the textarea.
-    e.preventDefault();
-
-    const blobs = imageItems
-      .map((item) => item.getAsFile())
-      .filter((blob): blob is File => blob !== null);
-
-    await Promise.all(blobs.map(async (blob) => {
-      try {
-        const image = await buildReferenceImage(blob);
-        if (image) this.referenceImages.push(image);
-      } catch (err) {
-        logger.warn('Failed to process pasted image:', err);
-      }
-    }));
-
-    this.renderThumbnails();
-  }
-
-  private renderThumbnails(): void {
-    if (!this.thumbContainer) return;
-    this.thumbContainer.innerHTML = '';
-    this.thumbContainer.hidden = this.referenceImages.length === 0;
-
-    this.referenceImages.forEach((image, idx) => {
-      const thumb = document.createElement('span');
-      thumb.className = THUMB_CLASS;
-      const img = document.createElement('img');
-      img.src = image.dataUrl;
-      img.alt = `reference ${idx + 1}`;
-      const removeBtn = document.createElement('button');
-      removeBtn.type = 'button';
-      removeBtn.setAttribute('aria-label', 'Remove');
-      removeBtn.textContent = '×';
-      removeBtn.addEventListener('click', () => {
-        this.referenceImages.splice(idx, 1);
-        this.renderThumbnails();
-      });
-      thumb.appendChild(img);
-      thumb.appendChild(removeBtn);
-      this.thumbContainer!.appendChild(thumb);
-    });
-  }
-
-  private async handleSend(): Promise<void> {
-    if (!this.sendBtn || !this.textarea || !this.errorText) return;
-    if (this.sendBtn.disabled) return;
-    const elements = this.store.getAll();
-    if (elements.length === 0) return;
-
-    const note = this.textarea.value;
-    this.sendBtn.disabled = true;
-    this.errorText.hidden = true;
-
-    try {
-      await this.onSend(elements, note, this.includeScreenshot, this.referenceImages);
-      if (this.textarea) this.textarea.value = '';
-      this.referenceImages = [];
-      this.renderThumbnails();
-    } catch (err) {
-      if (this.errorText) {
-        this.errorText.textContent = t('notePanel.sendFailed', { error: (err as Error).message });
-        this.errorText.hidden = false;
-      }
-    } finally {
-      if (this.sendBtn) this.sendBtn.disabled = false;
-      this.textarea?.focus({ preventScroll: true });
-    }
   }
 
   private async handleCopy(): Promise<void> {
@@ -379,6 +245,11 @@ export default class NotePanelService {
         document.body.removeChild(ta);
       }
       this.flashCopyFeedback(t('notePanel.copied'));
+      try {
+        await this.onCopySuccess?.();
+      } catch (err) {
+        logger.warn('Post-copy cleanup failed:', err);
+      }
     } catch (err) {
       if (this.errorText) {
         this.errorText.textContent = t('notePanel.copyFailed', { error: (err as Error).message });
@@ -418,8 +289,6 @@ export default class NotePanelService {
     this.handleDragStart = null;
     this.dragOrigin = null;
     this.positionFrozen = false;
-    this.handlePaste = null;
-    this.referenceImages = [];
     if (this.feedbackTimer) {
       clearTimeout(this.feedbackTimer);
       this.feedbackTimer = null;
@@ -427,11 +296,8 @@ export default class NotePanelService {
     this.root?.remove();
     this.root = null;
     this.chipContainer = null;
-    this.thumbContainer = null;
     this.textarea = null;
-    this.sendBtn = null;
     this.copyBtn = null;
-    this.screenshotBtn = null;
     this.closeBtn = null;
     this.errorText = null;
   }

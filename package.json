@@ -1,11 +1,11 @@
 {
   "name": "dom-pointer",
-  "description": "DOM Pointer CLI and local daemon for browser element targeting",
+  "description": "Chrome extension that copies minimal DOM element locator info to the clipboard",
   "private": true,
   "packageManager": "pnpm@10.15.0",
   "scripts": {
     "dev": "pnpm -r --parallel run dev",
-    "build": "pnpm --filter @dom-pointer-mcp/chrome-extension run build && pnpm --filter @dom-pointer-mcp/server run build",
+    "build": "pnpm --filter @dom-pointer-mcp/chrome-extension run build",
     "lint": "eslint . --ext .ts,.tsx",
     "lint:fix": "eslint . --ext .ts,.tsx --fix",
     "test": "pnpm -r --filter='./packages/*' run --if-present test",
@@ -16,8 +16,7 @@
     "release:prepare": "bash scripts/release.sh",
     "test:docs": "node scripts/check-docs.mjs",
     "test:branding": "node scripts/check-branding.mjs",
-    "test:supply-chain": "node --test scripts/release-helpers.test.mjs && node scripts/check-supply-chain.mjs",
-    "test:identity": "tsx packages/server/scripts/check-extension-identity.ts"
+    "test:supply-chain": "node --test scripts/release-helpers.test.mjs && node scripts/check-supply-chain.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^2.27.9",
@@ -29,15 +28,13 @@
     "eslint-config-airbnb-typescript": "catalog:",
     "eslint-import-resolver-typescript": "catalog:",
     "eslint-plugin-import": "catalog:",
-    "tsx": "catalog:",
     "typescript": "catalog:"
   },
   "keywords": [
     "dom-pointer",
-    "cli",
-    "daemon",
     "browser",
     "element-targeting",
+    "chrome-extension",
     "typescript"
   ],
   "author": "ymxfl",

@@ -2,27 +2,15 @@ import defaultConfig, { ExtensionConfig, ModifierKey, Locale } from '../utils/co
 import { getModifierLabel } from '../utils/platform';
 import logger from '../utils/logger';
 import ConfigStorageService from './config-storage-service';
-import { checkReachability, ReachabilityState } from './server-reachability-service';
 import { checkExtensionUpdate, UpdateCheckResult, UpdateChannel } from './update-check-service';
-import { buildInstallPrompt } from '../utils/install-prompt';
-import { t, setLocale, getLocale } from '../i18n';
+import { t, setLocale } from '../i18n';
 
 const ALL_MODIFIER_KEYS: ModifierKey[] = ['Alt', 'Ctrl', 'Meta'];
-
-type AutomationStatus = {
-  readonly connected: boolean;
-};
 
 export default class PopupManagerService {
   private enabledInput: HTMLInputElement;
 
-  private clearAfterSendInput: HTMLInputElement;
-
-  private captureScreenshotInput: HTMLInputElement;
-
-  private showHistoryDrawerInput: HTMLInputElement;
-
-  private portInput: HTMLInputElement;
+  private clearAfterCopyInput: HTMLInputElement;
 
   private triggerKeySelect: HTMLSelectElement;
 
@@ -38,14 +26,6 @@ export default class PopupManagerService {
 
   private status: HTMLElement;
 
-  private serverStatus: HTMLElement;
-
-  private statusIndicator: HTMLElement;
-
-  private statusText: HTMLElement;
-
-  private recheckBtn: HTMLButtonElement;
-
   private updateStatus: HTMLElement;
 
   private updateText: HTMLElement;
@@ -58,16 +38,11 @@ export default class PopupManagerService {
 
   private updateMenuItems: HTMLButtonElement[];
 
-  private copyInstallBtn: HTMLButtonElement;
-
   private titleEl: HTMLElement;
 
   constructor() {
     this.enabledInput = document.getElementById('enabled') as HTMLInputElement;
-    this.clearAfterSendInput = document.getElementById('clearAfterSend') as HTMLInputElement;
-    this.captureScreenshotInput = document.getElementById('captureScreenshot') as HTMLInputElement;
-    this.showHistoryDrawerInput = document.getElementById('showHistoryDrawer') as HTMLInputElement;
-    this.portInput = document.getElementById('port') as HTMLInputElement;
+    this.clearAfterCopyInput = document.getElementById('clearAfterCopy') as HTMLInputElement;
     this.triggerKeySelect = document.getElementById('triggerKey') as HTMLSelectElement;
     this.localeSelect = document.getElementById('locale') as HTMLSelectElement;
     this.conflictWarning = document.getElementById('conflictWarning') as HTMLElement;
@@ -75,10 +50,6 @@ export default class PopupManagerService {
     this.saveBtn = document.getElementById('saveBtn') as HTMLButtonElement;
     this.resetBtn = document.getElementById('resetBtn') as HTMLButtonElement;
     this.status = document.getElementById('status') as HTMLElement;
-    this.serverStatus = document.getElementById('serverStatus') as HTMLElement;
-    this.statusIndicator = document.getElementById('statusIndicator') as HTMLElement;
-    this.statusText = document.getElementById('statusText') as HTMLElement;
-    this.recheckBtn = document.getElementById('recheckBtn') as HTMLButtonElement;
     this.updateStatus = document.getElementById('updateStatus') as HTMLElement;
     this.updateText = document.getElementById('updateText') as HTMLElement;
     this.updateLink = document.getElementById('updateLink') as HTMLAnchorElement;
@@ -87,7 +58,6 @@ export default class PopupManagerService {
     this.updateMenuItems = Array.from(
       this.updateMenu.querySelectorAll<HTMLButtonElement>('.update-menu-item'),
     );
-    this.copyInstallBtn = document.getElementById('copyInstallBtn') as HTMLButtonElement;
     this.titleEl = document.getElementById('title') as HTMLElement;
 
     this.populateTriggerKeyOptions();
@@ -100,20 +70,13 @@ export default class PopupManagerService {
     this.titleEl.textContent = t('popup.title', { version: currentVersion });
 
     document.getElementById('enabledLabel')!.textContent = t('popup.enabled');
-    document.getElementById('clearAfterSendLabel')!.textContent = t('popup.clearAfterSend');
-    document.getElementById('captureScreenshotLabel')!.textContent = t('popup.captureScreenshot');
-    document.getElementById('showHistoryDrawerLabel')!.textContent = t('popup.showHistoryDrawer');
+    document.getElementById('clearAfterCopyLabel')!.textContent = t('popup.clearAfterCopy');
     document.getElementById('triggerKeyLabel')!.textContent = t('popup.triggerKey');
     document.getElementById('triggerKeyHint')!.textContent = t('popup.triggerKeyHint');
-    document.getElementById('portLabel')!.textContent = t('popup.port');
-    document.getElementById('portHint')!.textContent = t('popup.portHint');
     document.getElementById('localeLabel')!.textContent = t('popup.language');
     this.saveBtn.textContent = t('popup.save');
     this.resetBtn.textContent = t('popup.reset');
-    this.recheckBtn.textContent = t('popup.recheck');
 
-    this.copyInstallBtn.title = t('popup.copyInstall');
-    this.copyInstallBtn.setAttribute('aria-label', t('popup.copyInstall'));
     this.checkUpdateBtn.title = t('popup.checkUpdate');
     this.checkUpdateBtn.setAttribute('aria-label', t('popup.checkUpdate'));
     document.getElementById('updateChannelAuto')!.textContent = t('popup.updateChannelAuto');
@@ -136,7 +99,6 @@ export default class PopupManagerService {
   private setupEventListeners(): void {
     this.saveBtn.addEventListener('click', () => this.saveConfig());
     this.resetBtn.addEventListener('click', () => this.resetToDefaults());
-    this.recheckBtn.addEventListener('click', () => this.checkServer());
     this.checkUpdateBtn.addEventListener('click', (event) => {
       event.stopPropagation();
       this.toggleUpdateMenu();
@@ -155,7 +117,6 @@ export default class PopupManagerService {
         this.closeUpdateMenu();
       }
     });
-    this.copyInstallBtn.addEventListener('click', () => this.copyInstallPrompt());
   }
 
   private async loadConfig(): Promise<void> {
@@ -166,13 +127,9 @@ export default class PopupManagerService {
       this.applyLocaleToUI();
 
       this.enabledInput.checked = config.enabled;
-      this.clearAfterSendInput.checked = config.behavior.clearAfterSend;
-      this.captureScreenshotInput.checked = config.behavior.captureScreenshot;
-      this.showHistoryDrawerInput.checked = config.behavior.showHistoryDrawer;
-      this.portInput.value = config.websocket.port.toString();
+      this.clearAfterCopyInput.checked = config.behavior.clearAfterCopy;
       this.triggerKeySelect.value = config.trigger.modifierKey;
       this.localeSelect.value = config.locale;
-      this.checkServer();
       this.checkConflict(config.trigger.modifierKey);
     } catch (error) {
       this.showStatus(t('popup.loadError'), 'error');
@@ -182,34 +139,20 @@ export default class PopupManagerService {
 
   private async saveConfig(): Promise<void> {
     try {
-      const port = parseInt(this.portInput.value, 10);
-      if (Number.isNaN(port) || port < 1 || port > 65535) {
-        this.showStatus(t('popup.portError'), 'error');
-        return;
-      }
-
       const newLocale = this.localeSelect.value as Locale;
 
       const config: ExtensionConfig = {
         enabled: this.enabledInput.checked,
         locale: newLocale,
-        websocket: {
-          port,
-        },
         logger: {
           enabled: defaultConfig.logger.enabled,
           level: defaultConfig.logger.level,
         },
         behavior: {
-          clearAfterSend: this.clearAfterSendInput.checked,
-          captureScreenshot: this.captureScreenshotInput.checked,
-          showHistoryDrawer: this.showHistoryDrawerInput.checked,
+          clearAfterCopy: this.clearAfterCopyInput.checked,
         },
         trigger: {
           modifierKey: this.triggerKeySelect.value as ModifierKey,
-        },
-        browserAutomation: {
-          enabled: true,
         },
       };
 
@@ -219,7 +162,6 @@ export default class PopupManagerService {
       this.applyLocaleToUI();
 
       this.showStatus(t('popup.savedSuccess'), 'success');
-      this.checkServer();
     } catch (error) {
       this.showStatus(t('popup.saveError'), 'error');
       logger.error('Error saving config:', error);
@@ -277,79 +219,6 @@ export default class PopupManagerService {
     }, 3000);
   }
 
-  private async checkServer(): Promise<void> {
-    const port = parseInt(this.portInput.value, 10);
-    if (Number.isNaN(port) || port < 1 || port > 65535) {
-      this.setStatus('unreachable', t('popup.invalidPort', { port: this.portInput.value }));
-      return;
-    }
-
-    this.setStatus('checking', t('popup.serverChecking'));
-    const reachable = await checkReachability(port);
-    if (!reachable) {
-      this.setStatus('unreachable', t('popup.serverUnreachable', { port }));
-      return;
-    }
-    const automation = await this.requestAutomationReconnect();
-    this.setStatus(
-      automation.connected ? 'reachable' : 'checking',
-      automation.connected
-        ? t('popup.serverReachable', { port })
-        : t('popup.serverAutomationPending', { port }),
-    );
-  }
-
-  private async requestAutomationReconnect(): Promise<AutomationStatus> {
-    return new Promise((resolve) => {
-      chrome.runtime.sendMessage({ type: 'RECONNECT_AUTOMATION' }, (response: unknown) => {
-        if (
-          typeof response === 'object'
-          && response !== null
-          && 'connected' in response
-          && typeof response.connected === 'boolean'
-        ) {
-          resolve({ connected: response.connected });
-          return;
-        }
-        resolve({ connected: false });
-      });
-    });
-  }
-
-  private setStatus(state: ReachabilityState, text: string): void {
-    this.serverStatus.className = `server-status ${state}`;
-    let indicator: string;
-    if (state === 'checking') {
-      indicator = '⏳';
-    } else if (state === 'reachable') {
-      indicator = '🟢';
-    } else {
-      indicator = '🔴';
-    }
-    this.statusIndicator.textContent = indicator;
-    this.statusText.textContent = text;
-    this.recheckBtn.disabled = (state === 'checking');
-  }
-
-  /**
-   * Copy the agent install prompt to the clipboard.
-   * @author zgx
-   */
-  private async copyInstallPrompt(): Promise<void> {
-    const prompt = buildInstallPrompt(getLocale());
-    try {
-      await navigator.clipboard.writeText(prompt);
-      this.showStatus(t('popup.copyInstallSuccess'), 'success');
-    } catch (error) {
-      this.showStatus(t('popup.copyInstallFailed'), 'error');
-      logger.error('Error copying install prompt:', error);
-    }
-  }
-
-  /**
-   * Check extension updates via Chrome Web Store and/or GitHub Releases.
-   * @author zgx
-   */
   private toggleUpdateMenu(): void {
     if (this.updateMenu.hidden) {
       this.updateMenu.hidden = false;

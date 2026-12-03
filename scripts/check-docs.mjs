@@ -4,21 +4,16 @@ import { fileURLToPath } from 'node:url';
 
 const rootDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const requiredFragments = Object.freeze([
-  ['README.md', 'dom-pointer browser navigate https://example.com'],
-  ['README.en.md', 'dom-pointer browser navigate https://example.com'],
-  ['README.md', '~/.dom-pointer-mcp'],
-  ['README.en.md', '~/.dom-pointer-mcp'],
-  ['PRIVACY_POLICY.md', '`debugger`'],
+  ['README.md', 'pnpm -C packages/chrome-extension dev'],
+  ['README.en.md', 'pnpm -C packages/chrome-extension dev'],
+  ['README.md', 'outerHTML'],
+  ['README.en.md', 'outerHTML'],
+  ['PRIVACY_POLICY.md', '`storage`'],
   ['PRIVACY_POLICY.md', '`tabs`'],
-  ['PRIVACY_POLICY.md', '`alarms`'],
-   ['PRIVACY_POLICY.md', 'local WebSocket'],
-   ['PRIVACY_POLICY.md', 'request bodies'],
-   ['PRIVACY_POLICY.md', 'optional response bodies'],
-   ['PRIVACY_POLICY.md', 'chrome.storage.sync'],
-   ['PRIVACY_POLICY.md', 'Chrome Sync account and browser infrastructure'],
-   ['PRIVACY_POLICY.md', 'does not place selection payloads, screenshots, reference images, or network-capture buffers in `chrome.storage.sync`'],
+  ['PRIVACY_POLICY.md', '<all_urls>'],
+  ['PRIVACY_POLICY.md', 'chrome.storage.sync'],
+  ['PRIVACY_POLICY.md', 'does not transmit it anywhere'],
   ['RELEASING.md', 'pnpm release:prepare --package extension --type patch --summary'],
-  ['RELEASING.md', '默认目标是 server'],
 ]);
 const documentationFiles = Object.freeze([
   'README.md',
@@ -28,7 +23,6 @@ const documentationFiles = Object.freeze([
   'PRIVACY_POLICY.md',
   'CONTRIBUTING.md',
   'CONTRIBUTING.zh-CN.md',
-  'packages/server/README.md',
 ]);
 const forbiddenFragments = Object.freeze([
   'browser navigate --url',

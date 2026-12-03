@@ -1,10 +1,5 @@
 const TOAST_DURATION_MS = 1000;
 
-export interface ToastPosition {
-  x: number;
-  y: number;
-}
-
 export default class ToastService {
   private container: HTMLElement | null = null;
 
@@ -14,12 +9,7 @@ export default class ToastService {
 
   private dismissTimer: ReturnType<typeof setTimeout> | null = null;
 
-  show(
-    message: string,
-    position?: ToastPosition,
-    actionLabel?: string,
-    onAction?: () => void,
-  ): void {
+  show(message: string): void {
     if (this.shown) return;
     this.shown = true;
 
@@ -52,42 +42,14 @@ export default class ToastService {
         opacity: 1;
         transform: translate(-50%, -50%);
       }
-      .toast-action {
-        color: #64b5f6;
-        cursor: pointer;
-        margin-left: 8px;
-        text-decoration: underline;
-        background: none;
-        border: none;
-        font-size: 13px;
-        padding: 0;
-      }
-      .toast-action:hover {
-        color: #90caf9;
-      }
     `;
 
     const toast = document.createElement('div');
     toast.className = 'toast';
-    if (position) {
-      toast.style.left = `${position.x}px`;
-      toast.style.top = `${position.y}px`;
-    }
 
     const text = document.createElement('span');
     text.textContent = message;
     toast.appendChild(text);
-
-    if (actionLabel && onAction) {
-      const btn = document.createElement('button');
-      btn.className = 'toast-action';
-      btn.textContent = actionLabel;
-      btn.addEventListener('click', () => {
-        onAction();
-        this.dismiss();
-      });
-      toast.appendChild(btn);
-    }
 
     this.shadow.appendChild(style);
     this.shadow.appendChild(toast);

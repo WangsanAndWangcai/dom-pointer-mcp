@@ -6,10 +6,9 @@
 #   pnpm release:prepare
 #     Interactive: changeset CLI prompts for bump type and summary.
 #
-#   pnpm release:prepare --package <server|extension> --type <patch|minor|major> --summary "<text>"
-#     Non-interactive: writes the changeset file directly. Convenient for
-#     agents that already know what kind of bump and what summary to write.
-#     Defaults to the server package. Optional: --message "<commit msg>" to
+#   pnpm release:prepare --package extension --type <patch|minor|major> --summary "<text>"
+#     Non-interactive: writes the changeset file directly.
+#     Defaults to the extension package. Optional: --message "<commit msg>" to
 #     override the commit message.
 set -euo pipefail
 
@@ -23,7 +22,7 @@ die()  { printf '%serror:%s %s\n' "$c_red" "$c_off" "$1" >&2; exit 1; }
 bump_type=""
 summary=""
 commit_message=""
-release_package="server"
+release_package="extension"
 package_selected=false
 
 while [ $# -gt 0 ]; do
@@ -41,8 +40,8 @@ while [ $# -gt 0 ]; do
 done
 
 case "$release_package" in
-  server|extension) ;;
-  *) die "--package must be server | extension (got: $release_package)" ;;
+  extension) ;;
+  *) die "--package must be extension (got: $release_package)" ;;
 esac
 
 # Validate non-interactive args together — both required or neither.
@@ -115,4 +114,4 @@ git push -u origin "$current_branch"
 printf '\n%sDone.%s Changeset committed and pushed.\n' "$c_grn" "$c_off"
 printf '  • Open a PR to main if you have not already.\n'
 printf '  • After merge, CI opens a "Version Packages" PR.\n'
-printf '  • Merging that PR publishes to npm and uploads the extension zip.\n'
+printf '  • Merging that PR uploads the extension zip to GitHub Releases.\n'

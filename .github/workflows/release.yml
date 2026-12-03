@@ -55,9 +55,6 @@ jobs:
       - name: Verify branding architecture
         run: pnpm test:branding
 
-      - name: Copy README for npm package
-        run: cp README.md packages/server/README.md
-
       - name: Attest Build Provenance
         uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3.0.0
         with:
@@ -84,9 +81,6 @@ jobs:
           git push origin changeset-release/main
           git checkout "$GITHUB_SHA"
 
-      - name: Clean up copied README
-        run: rm -f packages/server/README.md
-
       - name: Detect Chrome extension version bump
         id: ext-version
         run: |
@@ -112,7 +106,6 @@ jobs:
         id: release-tag
         if: steps.ext-version.outputs.changed == 'true'
         run: |
-          # 扩展 Release 始终用扩展自身版本号，与 server 版本解耦。
           # 纯数字 tag 供扩展"检查更新"读取；带包名 tag 供归档溯源。
           VERSION="${{ steps.ext-version.outputs.version }}"
           PKG_TAG="@dom-pointer-mcp/chrome-extension@${VERSION}"

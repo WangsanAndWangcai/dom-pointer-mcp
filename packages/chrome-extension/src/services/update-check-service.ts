@@ -50,16 +50,16 @@ export interface GithubLatestExtension {
 
 /**
  * Pick the newest extension release from a GitHub releases list.
- * Extension releases are tagged with a bare semver (e.g. `1.7.4`); server
- * releases use a package-scoped tag (`@dom-pointer-mcp/server@x`) and must be
- * ignored so a server-only release never masks the extension's latest version.
+ * Extension releases are tagged with a bare semver (e.g. `1.7.4`); historical
+ * package-scoped tags are ignored so they never mask the extension's latest
+ * version.
  * @author zgx
  */
 export function pickLatestExtensionRelease(
   releases: GithubRelease[],
 ): GithubLatestExtension | null {
-  // Only bare-semver tags belong to the Chrome extension; server releases use a
-  // package-scoped tag (`@dom-pointer-mcp/server@x`) and are excluded here.
+  // Only bare-semver tags belong to the Chrome extension; package-scoped tags
+  // are historical artifacts and are excluded here.
   const candidates = releases
     .filter((release) => !release.draft && !release.prerelease)
     .filter((release) => /^v?\d+\.\d+\.\d+$/u.test(release.tag_name ?? ''))

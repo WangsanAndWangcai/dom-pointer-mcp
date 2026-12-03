@@ -9,16 +9,15 @@ function flushMicrotasks(): Promise<void> {
 
 describe('NotePanelService', () => {
   let store: SelectionStoreService;
-  let service: NotePanelService;
-  let onSend: jest.Mock;
   let onCopy: jest.Mock;
+  let onCopySuccess: jest.Mock;
   let originalClipboard: any;
   let writeText: jest.Mock;
 
   beforeEach(() => {
     store = new SelectionStoreService();
-    onSend = jest.fn().mockResolvedValue(undefined);
     onCopy = jest.fn().mockResolvedValue('{"copied":true}');
+    onCopySuccess = jest.fn().mockResolvedValue(undefined);
 
     // Stub navigator.clipboard for the Copy button
     originalClipboard = (navigator as any).clipboard;
@@ -28,7 +27,9 @@ describe('NotePanelService', () => {
       value: { writeText },
     });
 
-    service = new NotePanelService(store, onSend, onCopy, false);
+    // The store keeps the instance alive through its subscription.
+    // eslint-disable-next-line no-new
+    new NotePanelService(store, onCopy, onCopySuccess);
   });
 
   afterEach(() => {
@@ -70,21 +71,6 @@ describe('NotePanelService', () => {
     expect(document.querySelector(PANEL_SELECTOR)).toBeNull();
   });
 
-  it('returns the current panel center for anchored feedback', () => {
-    const el = document.createElement('div');
-    document.body.appendChild(el);
-    store.toggle(el);
-    const panel = document.querySelector(PANEL_SELECTOR) as HTMLElement;
-    panel.getBoundingClientRect = () => ({
-      left: 100,
-      top: 200,
-      width: 360,
-      height: 120,
-    } as DOMRect);
-
-    expect(service.getCenterPosition()).toEqual({ x: 280, y: 260 });
-  });
-
   it('clicking a chip × button calls store.remove for that element', () => {
     const a = document.createElement('div');
     const b = document.createElement('span');
@@ -101,7 +87,7 @@ describe('NotePanelService', () => {
     expect(store.getAll()).toEqual([a]);
   });
 
-  it('Cmd+Enter on textarea triggers onSend; textarea is cleared after resolve', async () => {
+  it('Cmd+Enter on textarea triggers onCopy', async () => {
     const el = document.createElement('div');
     document.body.appendChild(el);
     store.toggle(el);
@@ -111,59 +97,10 @@ describe('NotePanelService', () => {
     const event = new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, cancelable: true });
     textarea.dispatchEvent(event);
 
-    expect(onSend).toHaveBeenCalledWith([el], 'change me', false, []);
-    await flushMicrotasks();
-    expect(textarea.value).toBe('');
-  });
-
-  it('Screenshot toggle passes includeScreenshot to onSend', async () => {
-    const el = document.createElement('div');
-    document.body.appendChild(el);
-    store.toggle(el);
-
-    const screenshotBtn = document
-      .querySelector('.dom-pointer-mcp__note-screenshot') as HTMLButtonElement;
-    const sendBtn = document.querySelector('.dom-pointer-mcp__note-send') as HTMLButtonElement;
-    screenshotBtn.click();
-    sendBtn.click();
-
     await flushMicrotasks();
 
-    expect(onSend).toHaveBeenCalledWith([el], '', true, []);
-  });
-
-  it('onSend rejection does NOT clear textarea; sendBtn re-enabled', async () => {
-    onSend.mockRejectedValueOnce(new Error('network down'));
-    const el = document.createElement('div');
-    document.body.appendChild(el);
-    store.toggle(el);
-
-    const textarea = document.querySelector('textarea') as HTMLTextAreaElement;
-    textarea.value = 'keep me';
-    const sendBtn = document.querySelector('.dom-pointer-mcp__note-send') as HTMLButtonElement;
-    sendBtn.click();
-
-    await flushMicrotasks();
-    await flushMicrotasks();
-
-    expect(textarea.value).toBe('keep me');
-    expect(sendBtn.disabled).toBe(false);
-    const errorBox = document.querySelector('.dom-pointer-mcp__note-error') as HTMLElement;
-    expect(errorBox.hidden).toBe(false);
-    expect(errorBox.textContent).toMatch(/network down/);
-  });
-
-  it('handleSend with empty selection is a noop (race protection)', async () => {
-    expect(document.querySelector(PANEL_SELECTOR)).toBeNull();
-    const el = document.createElement('div');
-    document.body.appendChild(el);
-    store.toggle(el);
-    store.toggle(el); // back to 0 → panel destroyed
-    store.toggle(el); // re-add → panel rebuilt
-    const newSendBtn = document.querySelector('.dom-pointer-mcp__note-send') as HTMLButtonElement;
-    store.toggle(el); // now 0 → panel destroyed again
-    newSendBtn.click(); // detached button click; no panel to act on
-    expect(onSend).not.toHaveBeenCalled();
+    expect(onCopy).toHaveBeenCalledWith([el], 'change me');
+    expect(writeText).toHaveBeenCalledWith('{"copied":true}');
   });
 
   it('Copy button calls onCopy, writes to clipboard, and does NOT clear textarea', async () => {
@@ -181,6 +118,7 @@ describe('NotePanelService', () => {
 
     expect(onCopy).toHaveBeenCalledWith([el], 'keep this note');
     expect(writeText).toHaveBeenCalledWith('{"copied":true}');
+    expect(onCopySuccess).toHaveBeenCalled();
     expect(textarea.value).toBe('keep this note'); // unchanged
     expect(copyBtn.disabled).toBe(false);
   });

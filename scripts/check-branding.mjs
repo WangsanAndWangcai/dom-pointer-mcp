@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 const rootDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fixedFiles = [
   'package.json',
-  'packages/server/package.json',
   'packages/chrome-extension/package.json',
   'packages/shared/package.json',
   '.github/workflows/ci.yml',
@@ -23,7 +22,6 @@ const fixedFiles = [
 ];
 const compatibilityAllowlist = Object.freeze({
   packageNames: new Set([
-    '@dom-pointer-mcp/server',
     '@dom-pointer-mcp/chrome-extension',
     '@dom-pointer-mcp/shared',
   ]),
@@ -47,11 +45,8 @@ function isCompatibilityIdentifier(value) {
     && entries.has(value));
 }
 
-function isAllowedLegacyBrand(relativePath, line) {
-  return compatibilityAllowlist.historicalAttributionFiles.has(relativePath)
-    || (relativePath.startsWith('packages/server/src/integrations/legacy-')
-      && compatibilityAllowlist.migrationIdentifiers.size > 0
-      && line.includes('DOM Pointer MCP'));
+function isAllowedLegacyBrand(relativePath) {
+  return compatibilityAllowlist.historicalAttributionFiles.has(relativePath);
 }
 
 async function collectRuntimeFiles(directory) {
@@ -68,12 +63,8 @@ async function collectRuntimeFiles(directory) {
 }
 
 async function main() {
-  const serverSourceDirectory = path.join(rootDirectory, 'packages/server/src');
   const extensionSourceDirectory = path.join(rootDirectory, 'packages/chrome-extension/src');
-  const runtimeFiles = [
-    ...await collectRuntimeFiles(serverSourceDirectory),
-    ...await collectRuntimeFiles(extensionSourceDirectory),
-  ];
+  const runtimeFiles = await collectRuntimeFiles(extensionSourceDirectory);
   const relativeFiles = [
     ...fixedFiles,
     ...runtimeFiles.map((filePath) => path.relative(rootDirectory, filePath)),
@@ -88,7 +79,7 @@ async function main() {
         for (const match of line.matchAll(expression)) {
           const value = match[0];
           if (isCompatibilityIdentifier(value)) continue;
-          if (label === 'visible legacy brand' && isAllowedLegacyBrand(relativePath, line)) continue;
+          if (label === 'visible legacy brand' && isAllowedLegacyBrand(relativePath)) continue;
           failures.push(`${relativePath}:${index + 1} disallowed ${label}: ${value}`);
         }
       }

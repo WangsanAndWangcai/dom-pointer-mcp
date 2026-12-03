@@ -7,46 +7,30 @@ export type { Locale } from '../i18n/types';
 export interface ExtensionConfig {
   enabled: boolean;
   locale: Locale;
-  websocket: {
-    port: number;
-  };
   logger: {
     enabled: boolean;
     level: LogLevel;
   };
   behavior: {
-    clearAfterSend: boolean;
-    captureScreenshot: boolean;
-    showHistoryDrawer: boolean;
+    clearAfterCopy: boolean;
   };
   trigger: {
     modifierKey: ModifierKey;
-  };
-  browserAutomation: {
-    enabled: boolean;
   };
 }
 
 const config: ExtensionConfig = {
   enabled: true,
   locale: 'zh',
-  websocket: {
-    port: 17007,
-  },
   logger: {
     enabled: IS_DEV,
     level: LogLevel.DEBUG,
   },
   behavior: {
-    clearAfterSend: true,
-    captureScreenshot: false,
-    showHistoryDrawer: false,
+    clearAfterCopy: true,
   },
   trigger: {
     modifierKey: 'Alt',
-  },
-  browserAutomation: {
-    enabled: true,
   },
 };
 
